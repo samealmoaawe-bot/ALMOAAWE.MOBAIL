@@ -1,1 +1,6 @@
-sb_publishable_lSe3pch65iy-g47ogsj5Hw_LBRE1FEQ
+import { defineConfig } from 'vite'
+import react from '@vitejs/plugin-react'
+
+export default defineConfig({
+  plugins: [react()],
+})
