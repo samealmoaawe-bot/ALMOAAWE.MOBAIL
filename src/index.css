@@ -8,5 +8,7 @@
   #root {
     min-height: 100%;
     direction: rtl;
+    background: #07111f;
+    font-family: Alexandria, sans-serif;
   }
 }

@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { supabase } from "../lib/supabase";
+import { digits } from "../lib/digits";
 
 export function RegisterCustomer() {
   const [fullName, setFullName] = useState("");
@@ -15,7 +16,7 @@ export function RegisterCustomer() {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     const trimmedName = fullName.trim();
-    const trimmedPhone = phone.trim();
+    const trimmedPhone = digits(phone);
     if (!trimmedName || !trimmedPhone) return;
 
     setLoading(true);
@@ -46,10 +47,10 @@ export function RegisterCustomer() {
   }
 
   return (
-    <div dir="rtl" className="min-h-screen bg-slate-900 text-white flex flex-col items-center justify-center p-4">
-      <div className="w-full max-w-md bg-slate-800 border border-slate-700 rounded-2xl p-6 shadow-xl">
+    <div dir="rtl" className="min-h-screen bg-[#07111f] text-white flex flex-col items-center justify-center p-4">
+      <div className="w-full max-w-md bg-slate-900 border border-amber-400/30 rounded-2xl p-6 shadow-xl">
         <div className="text-center mb-6">
-          <h1 className="text-2xl font-bold text-yellow-400">المعاوي للهاتف النقال</h1>
+          <h1 className="text-2xl font-bold text-amber-400">المعاوي للهاتف النقال</h1>
           <p className="text-sm text-slate-300 mt-1">تسجيل بطاقة ولاء جديدة</p>
         </div>
 
@@ -59,9 +60,9 @@ export function RegisterCustomer() {
               <p className="text-emerald-300 font-semibold">تم تسجيل بطاقتك بنجاح!</p>
               <p className="text-lg font-bold mt-2">{registeredCard.full_name}</p>
               <p className="text-sm text-slate-300">{registeredCard.phone}</p>
-              <div className="mt-3 py-2 px-4 bg-slate-900 rounded-lg border border-yellow-400/50 inline-block">
+              <div className="mt-3 py-2 px-4 bg-slate-900 rounded-lg border border-amber-400/50 inline-block">
                 <span className="text-xs text-slate-400 block">كود البطاقة الخاص بك</span>
-                <span className="text-2xl font-extrabold text-yellow-400 tracking-wider">
+                <span className="text-2xl font-extrabold text-amber-400 tracking-wider">
                   {registeredCard.customer_code}
                 </span>
               </div>
@@ -69,7 +70,7 @@ export function RegisterCustomer() {
 
             <a
               href={`/?code=${encodeURIComponent(registeredCard.customer_code)}`}
-              className="block w-full py-3 rounded-xl bg-yellow-400 text-slate-900 font-bold hover:bg-yellow-300 transition"
+              className="block w-full py-3 rounded-xl bg-amber-400 text-slate-900 font-bold hover:bg-amber-300 transition"
             >
               عرض بطاقتي الآن
             </a>
@@ -84,7 +85,7 @@ export function RegisterCustomer() {
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
                 placeholder="مثال: سامي سعيد"
-                className="w-full px-4 py-3 rounded-xl bg-slate-900 border border-slate-600 text-white focus:outline-none focus:border-yellow-400"
+                className="w-full px-4 py-3 rounded-xl bg-slate-800 border border-slate-700 text-white focus:outline-none focus:border-amber-400"
               />
             </div>
 
@@ -96,7 +97,7 @@ export function RegisterCustomer() {
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
                 placeholder="09XXXXXXXX"
-                className="w-full px-4 py-3 rounded-xl bg-slate-900 border border-slate-600 text-white focus:outline-none focus:border-yellow-400"
+                className="w-full px-4 py-3 rounded-xl bg-slate-800 border border-slate-700 text-white focus:outline-none focus:border-amber-400"
               />
             </div>
 
@@ -109,13 +110,13 @@ export function RegisterCustomer() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full py-3 rounded-xl bg-yellow-400 text-slate-900 font-bold hover:bg-yellow-300 disabled:opacity-50 disabled:cursor-not-allowed transition"
+              className="w-full py-3 rounded-xl bg-amber-400 text-slate-900 font-bold hover:bg-amber-300 disabled:opacity-50 disabled:cursor-not-allowed transition"
             >
               {loading ? "جاري التسجيل..." : "تسجيل"}
             </button>
 
             <div className="text-center pt-2">
-              <a href="/" className="text-sm text-slate-300 hover:text-yellow-400 underline">
+              <a href="/" className="text-sm text-slate-300 hover:text-amber-400 underline">
                 رجوع
               </a>
             </div>

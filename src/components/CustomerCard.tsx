@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { supabase } from "../lib/supabase";
+import { digits } from "../lib/digits";
 
 interface LoyaltyCard {
   id: string;
@@ -36,6 +37,11 @@ export function CustomerCard() {
 
   useEffect(() => {
     loadStoreContent();
+    const code = new URLSearchParams(window.location.search).get("code");
+    if (code) {
+      setQuery(code);
+      search(code);
+    }
   }, []);
 
   async function loadStoreContent() {
@@ -46,15 +52,22 @@ export function CustomerCard() {
       .order("created_at", { ascending: false });
 
     if (data) {
-      setGallery(data.filter((d) => d.content_type === "gallery").slice(0, 4));
+      setGallery(data.filter((d) => d.content_type === "gallery").reverse().slice(0, 4));
       setOffers(data.filter((d) => d.content_type === "offer"));
     }
   }
 
-  async function handleSearch(e: React.FormEvent) {
+  function handleSearch(e: React.FormEvent) {
     e.preventDefault();
-    const trimmed = query.trim();
-    if (!trimmed) return;
+    search(query);
+  }
+
+  async function search(value: string) {
+    const trimmed = digits(value);
+    if (!trimmed) {
+      setMessage("أدخل رقم الهاتف أو كود البطاقة بالأرقام.");
+      return;
+    }
 
     setLoading(true);
     setMessage("");
@@ -68,7 +81,7 @@ export function CustomerCard() {
       .maybeSingle();
 
     if (error || !data) {
-      setMessage("لم يتم العثور على بطاقة مطابقة لرقم الهاتف أو الكود.");
+      setMessage(error ? "تعذر الاتصال بالخادم، حاول مرة أخرى." : "لم يتم العثور على بطاقة مطابقة لرقم الهاتف أو الكود.");
       setLoading(false);
       return;
     }
@@ -160,6 +173,22 @@ export function CustomerCard() {
               <div className="text-2xl font-black text-amber-300">{stamps}</div>
               <div className="text-[11px] text-slate-400">إجمالي الأختام</div>
             </div>
+          </div>
+
+          <div className="grid grid-cols-5 gap-2" aria-label={`${stamps} ختم`}>
+            {Array.from({ length: 10 }, (_, i) => {
+              const filled = stamps > 0 && i < ((stamps - 1) % 10) + 1;
+              return (
+                <div
+                  key={i}
+                  className={`aspect-square rounded-full flex items-center justify-center font-bold ${
+                    filled ? "bg-amber-400 text-slate-950" : "border-2 border-dashed border-slate-600 text-slate-400"
+                  }`}
+                >
+                  {filled ? "✓" : i + 1}
+                </div>
+              );
+            })}
           </div>
 
           <div className="grid grid-cols-3 gap-2">
@@ -263,6 +292,9 @@ export function CustomerCard() {
                 key={offer.id}
                 className="p-3 rounded-xl bg-slate-900 border border-slate-800"
               >
+                {offer.image_url && (
+                  <img src={offer.image_url} alt={offer.title} className="w-full h-40 object-cover rounded-lg mb-2" />
+                )}
                 <div className="text-sm font-bold text-white">{offer.title}</div>
                 {offer.description && (
                   <p className="text-xs text-slate-400 mt-1">

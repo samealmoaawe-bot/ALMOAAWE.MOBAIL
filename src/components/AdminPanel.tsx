@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { supabase } from "../lib/supabase";
+import { digits } from "../lib/digits";
 
 interface LoyaltyCardRow {
   id: string;
@@ -38,6 +39,7 @@ export function AdminPanel() {
   const [galleryFile, setGalleryFile] = useState<File | null>(null);
   const [offerTitle, setOfferTitle] = useState("");
   const [offerDesc, setOfferDesc] = useState("");
+  const [offerFile, setOfferFile] = useState<File | null>(null);
   const [status, setStatus] = useState("");
   const [errorStatus, setErrorStatus] = useState("");
 
@@ -107,7 +109,7 @@ export function AdminPanel() {
     }
 
     if (data) {
-      setGallery(data.filter((r) => r.content_type === "gallery").slice(0, 4));
+      setGallery(data.filter((r) => r.content_type === "gallery").reverse().slice(0, 4));
       setOffers(data.filter((r) => r.content_type === "offer"));
     }
   }
@@ -115,7 +117,7 @@ export function AdminPanel() {
   async function handleAdminRegister(e: React.FormEvent) {
     e.preventDefault();
     const trimmedName = newFullName.trim();
-    const trimmedPhone = newPhone.trim();
+    const trimmedPhone = digits(newPhone);
     if (!trimmedName || !trimmedPhone) return;
 
     setRegisterLoading(true);
@@ -162,7 +164,7 @@ export function AdminPanel() {
     setStatus("");
     setErrorStatus("");
 
-    const delta = Number(stampsToAdd);
+    const delta = Math.min(50, Math.max(1, Math.floor(stampsToAdd) || 1));
     const nextTotal = current.total_stamps + delta;
 
     const { error } = await supabase
@@ -176,12 +178,14 @@ export function AdminPanel() {
       return;
     }
 
-    const { error: txError } = await supabase.from("loyalty_transactions").insert({
-      card_id: current.id,
-      action_type: "stamp",
-      stamps_delta: delta,
-      note: "إضافة أختام تراكمية من لوحة الإدارة",
-    });
+    const { error: txError } = await supabase.from("loyalty_transactions").insert(
+      // صف لكل ختم حتى يطابق "التراجع عن آخر ختم"
+      Array.from({ length: delta }, () => ({
+        card_id: current.id,
+        action_type: "stamp",
+        note: "إضافة ختم من لوحة الإدارة",
+      }))
+    );
 
     setStampLoading(false);
 
@@ -281,11 +285,11 @@ export function AdminPanel() {
     setErrorStatus("");
 
     const ext = galleryFile.name.split(".").pop() || "jpg";
-    const filePath = `gallery/slot-${slotIndex + 1}-${Date.now()}.${ext}`;
+    const filePath = `gallery/${crypto.randomUUID()}.${ext}`;
 
     const { error: uploadError } = await supabase.storage
       .from("store-media")
-      .upload(filePath, galleryFile, { upsert: true });
+      .upload(filePath, galleryFile);
 
     if (uploadError) {
       setUploadLoading(false);
@@ -323,18 +327,34 @@ export function AdminPanel() {
 
     setGalleryTitle("");
     setGalleryFile(null);
-    setStatus(`تم تحديث خانة الصورة رقم ${slotIndex + 1}.`);
+    setStatus(`تم تحديث خانة الصورة رقم ${Math.min(slotIndex, gallery.length) + 1}.`);
     await loadContent();
   }
 
   async function handleAddOffer(e: React.FormEvent) {
     e.preventDefault();
+    const form = e.target as HTMLFormElement;
     if (!offerTitle.trim()) return;
 
     setOfferLoading(true);
     setErrorStatus("");
 
+    let imageUrl: string | null = null;
+    if (offerFile) {
+      const ext = offerFile.name.split(".").pop() || "jpg";
+      const path = `offers/${crypto.randomUUID()}.${ext}`;
+      const media = supabase.storage.from("store-media");
+      const { error: uploadError } = await media.upload(path, offerFile);
+      if (uploadError) {
+        setOfferLoading(false);
+        setErrorStatus(uploadError.message);
+        return;
+      }
+      imageUrl = media.getPublicUrl(path).data.publicUrl;
+    }
+
     const { error } = await supabase.from("store_content").insert({
+      image_url: imageUrl,
       content_type: "offer",
       title: offerTitle.trim(),
       description: offerDesc.trim() || null,
@@ -350,6 +370,8 @@ export function AdminPanel() {
 
     setOfferTitle("");
     setOfferDesc("");
+    setOfferFile(null);
+    form.reset();
     setStatus("تمت إضافة العرض.");
     await loadContent();
   }
@@ -533,7 +555,7 @@ export function AdminPanel() {
         />
         <input
           type="file"
-          accept="image/*"
+          accept="image/jpeg,image/png,image/webp"
           onChange={(e) => setGalleryFile(e.target.files?.[0] || null)}
           className="w-full text-xs text-slate-300"
         />
@@ -563,6 +585,13 @@ export function AdminPanel() {
           value={offerDesc}
           onChange={(e) => setOfferDesc(e.target.value)}
           className="w-full p-2.5 rounded-xl bg-slate-800 border border-slate-700"
+        />
+        <input
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          aria-label="صورة العرض (اختيارية)"
+          onChange={(e) => setOfferFile(e.target.files?.[0] || null)}
+          className="w-full text-xs text-slate-300"
         />
         <button
           type="submit"
