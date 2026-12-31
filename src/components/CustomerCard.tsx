@@ -4,10 +4,8 @@ import { supabase } from "../lib/supabase";
 import { digits } from "../lib/digits";
 
 interface LoyaltyCard {
-  id: string;
   customer_code: string;
   full_name: string;
-  phone: string;
   total_stamps: number;
   claimed_tiers: number[] | null;
 }
@@ -78,11 +76,7 @@ export function CustomerCard() {
     setCard(null);
     setCustomRewards([]);
 
-    const { data, error } = await supabase
-      .from("loyalty_cards")
-      .select("id,customer_code,full_name,phone,total_stamps,claimed_tiers")
-      .or(`phone.eq.${trimmed},customer_code.eq.${trimmed}`)
-      .maybeSingle();
+    const { data, error } = await supabase.rpc("find_card", { p_query: trimmed });
 
     if (error || !data) {
       setMessage(error ? "تعذر الاتصال بالخادم، حاول مرة أخرى." : "لم يتم العثور على بطاقة مطابقة لرقم الهاتف أو الكود.");
@@ -90,16 +84,9 @@ export function CustomerCard() {
       return;
     }
 
-    setCard(data);
-    localStorage.setItem("maawi_code", data.customer_code);
-
-    const { data: rewards } = await supabase
-      .from("custom_rewards")
-      .select("id,target_stamps,reward_title,is_claimed")
-      .eq("card_id", data.id)
-      .order("target_stamps", { ascending: true });
-
-    setCustomRewards(rewards || []);
+    setCard(data.card);
+    setCustomRewards(data.rewards);
+    localStorage.setItem("maawi_code", data.card.customer_code);
     setLoading(false);
   }
 

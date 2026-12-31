@@ -21,13 +21,10 @@ interface StoreContentRow {
   is_active: boolean;
 }
 
-const ADMIN_PASSCODE = "MAW-2026";
-
 export function AdminPanel() {
-  const [authorized, setAuthorized] = useState(
-    () => sessionStorage.getItem("maawi_admin_ok") === "1"
-  );
-  const [passcode, setPasscode] = useState("");
+  const [authorized, setAuthorized] = useState(false);
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [cards, setCards] = useState<LoyaltyCardRow[]>([]);
   const [selectedCardId, setSelectedCardId] = useState("");
   const [stampsToAdd, setStampsToAdd] = useState(1);
@@ -65,15 +62,24 @@ export function AdminPanel() {
     }
   }, [authorized]);
 
-  function handleLogin(e: React.FormEvent) {
+  async function checkAdmin() {
+    const { data } = await supabase.rpc("is_admin");
+    setAuthorized(data === true);
+    return data === true;
+  }
+
+  useEffect(() => {
+    checkAdmin();
+  }, []);
+
+  async function handleLogin(e: React.FormEvent) {
     e.preventDefault();
-    if (passcode.trim() === ADMIN_PASSCODE) {
-      sessionStorage.setItem("maawi_admin_ok", "1");
-      setAuthorized(true);
-      setStatus("");
-      setErrorStatus("");
-    } else {
-      setErrorStatus("رمز الدخول غير صحيح.");
+    setErrorStatus("");
+    const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+    if (error) return setErrorStatus("البريد أو كلمة المرور غير صحيحة.");
+    if (!(await checkAdmin())) {
+      await supabase.auth.signOut();
+      setErrorStatus("هذا الحساب ليس له صلاحية الإدارة.");
     }
   }
 
@@ -420,13 +426,8 @@ export function AdminPanel() {
           <h1 className="text-lg font-bold text-[#1D3B8B]">
             لوحة إدارة المعاوي للهاتف النقال
           </h1>
-          <input
-            type="password"
-            placeholder="رمز الدخول"
-            value={passcode}
-            onChange={(e) => setPasscode(e.target.value)}
-            className="w-full p-2.5 rounded-xl bg-[#F1F5FB] border border-[#C5CFE3]"
-          />
+          <input type="email" required aria-label="البريد الإلكتروني" placeholder="البريد الإلكتروني" value={email} onChange={(e) => setEmail(e.target.value)} className="w-full p-2.5 rounded-xl bg-[#F1F5FB] border border-[#C5CFE3]" />
+          <input type="password" required aria-label="كلمة المرور" placeholder="كلمة المرور" value={password} onChange={(e) => setPassword(e.target.value)} className="w-full p-2.5 rounded-xl bg-[#F1F5FB] border border-[#C5CFE3]" />
           <button className="w-full py-2.5 rounded-xl bg-[#2563EB] text-white font-bold">
             دخول
           </button>
@@ -665,7 +666,7 @@ export function AdminPanel() {
       <button type="button" onClick={handleRedeem} disabled={isBusy || !selectedCard} className={btn.soft}>
         <Icon n="gift" />تسليم المكافأة
       </button>
-      <button type="button" onClick={() => { sessionStorage.removeItem("maawi_admin_ok"); window.location.href = "/"; }} className={btn.dark}>
+      <button type="button" onClick={async () => { await supabase.auth.signOut(); window.location.href = "/"; }} className={btn.dark}>
         <Icon n="lock" />خروج
       </button>
     </Shell>
