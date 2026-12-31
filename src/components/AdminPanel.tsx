@@ -1,3 +1,4 @@
+import { Shell, Icon, btn } from "./ui";
 import { useEffect, useState } from "react";
 import { supabase } from "../lib/supabase";
 import { digits } from "../lib/digits";
@@ -252,6 +253,36 @@ export function AdminPanel() {
     }
   }
 
+  async function handleRedeem() {
+    const c = cards.find((x) => x.id === selectedCardId);
+    if (!c) return;
+    setStatus("");
+    setErrorStatus("");
+    const claimed = c.claimed_tiers || [];
+    const tier = [10, 20, 30].find((t) => c.total_stamps >= t && !claimed.includes(t));
+    let title = tier ? `مكافأة ${tier} أختام` : "";
+    let rewardId = "";
+    if (!tier) {
+      const { data, error } = await supabase.from("custom_rewards").select("id,reward_title")
+        .eq("card_id", c.id).eq("is_claimed", false).lte("target_stamps", c.total_stamps)
+        .order("target_stamps").limit(1);
+      if (error) return setErrorStatus(error.message);
+      if (!data?.[0]) return setErrorStatus("لا توجد مكافأة مستحقة لهذا العميل.");
+      rewardId = data[0].id;
+      title = data[0].reward_title;
+    }
+    if (!window.confirm(`تسليم "${title}" إلى ${c.full_name}؟`)) return;
+    const { error } = tier
+      ? await supabase.from("loyalty_cards").update({ claimed_tiers: [...claimed, tier] }).eq("id", c.id)
+      : await supabase.from("custom_rewards").update({ is_claimed: true }).eq("id", rewardId);
+    if (error) return setErrorStatus(error.message);
+    const { error: txError } = await supabase.from("loyalty_transactions")
+      .insert({ card_id: c.id, action_type: tier ? "redeem_tier" : "redeem_custom", note: title });
+    if (txError) return setErrorStatus(txError.message);
+    setStatus(`تم تسليم ${title}.`);
+    await loadCards(c.id);
+  }
+
   async function handleAddCustomReward(e: React.FormEvent) {
     e.preventDefault();
     if (!selectedCardId || !customRewardTitle.trim()) return;
@@ -380,13 +411,13 @@ export function AdminPanel() {
     return (
       <div
         dir="rtl"
-        className="min-h-screen bg-[#07111f] text-slate-100 flex items-center justify-center p-4"
+        className="min-h-screen bg-[#F8FAFC] text-[#1E293B] flex items-center justify-center p-4"
       >
         <form
           onSubmit={handleLogin}
-          className="w-full max-w-sm space-y-3 p-5 rounded-2xl bg-slate-900 border border-amber-400/30"
+          className="w-full max-w-sm space-y-3 p-5 rounded-2xl bg-white border border-[#DCE3F0]"
         >
-          <h1 className="text-lg font-bold text-amber-300">
+          <h1 className="text-lg font-bold text-[#1D3B8B]">
             لوحة إدارة المعاوي للهاتف النقال
           </h1>
           <input
@@ -394,9 +425,9 @@ export function AdminPanel() {
             placeholder="رمز الدخول"
             value={passcode}
             onChange={(e) => setPasscode(e.target.value)}
-            className="w-full p-2.5 rounded-xl bg-slate-800 border border-slate-700"
+            className="w-full p-2.5 rounded-xl bg-[#F1F5FB] border border-[#C5CFE3]"
           />
-          <button className="w-full py-2.5 rounded-xl bg-amber-400 text-slate-950 font-bold">
+          <button className="w-full py-2.5 rounded-xl bg-[#2563EB] text-white font-bold">
             دخول
           </button>
           {errorStatus && (
@@ -411,58 +442,34 @@ export function AdminPanel() {
   const isBusy = stampLoading || undoLoading || registerLoading;
 
   return (
-    <div
-      dir="rtl"
-      className="min-h-screen bg-[#07111f] text-slate-100 p-4 max-w-2xl mx-auto space-y-5"
-    >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-xl font-extrabold text-amber-300">
-          إدارة الولاء والمحتوى
-        </h1>
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            disabled={registerLoading}
-            onClick={() => {
-              setRegisterError("");
-              setShowRegisterModal(true);
-            }}
-            className="text-xs px-3 py-2 rounded-lg bg-amber-400 text-slate-950 font-bold hover:bg-amber-300 disabled:opacity-50"
-          >
-            + تسجيل عميل جديد
-          </button>
-          <a
-            href="/"
-            className="text-xs px-3 py-2 rounded-lg bg-slate-800 text-emerald-300"
-          >
-            عرض بطاقة العميل
-          </a>
-        </div>
-      </div>
+    <Shell subtitle="لوحة الإدارة">
+      <button type="button" disabled={registerLoading} onClick={() => { setRegisterError(""); setShowRegisterModal(true); }} className={btn.navy}>
+        <Icon n="add" />تسجيل عميل جديد
+      </button>
 
       {status && (
-        <div className="p-3 rounded-xl bg-emerald-950/60 border border-emerald-500/40 text-xs text-emerald-200">
+        <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-500/40 text-xs text-emerald-800">
           {status}
         </div>
       )}
 
       {errorStatus && (
-        <div className="p-3 rounded-xl bg-rose-950/60 border border-rose-500/40 text-xs text-rose-200">
+        <div className="p-3 rounded-xl bg-[#FDECEC] border border-rose-500/40 text-xs text-[#9B1C1C]">
           {errorStatus}
         </div>
       )}
 
       <form
         onSubmit={handleAddStamps}
-        className="p-4 rounded-2xl bg-slate-900 border border-slate-800 space-y-3"
+        className="p-4 rounded-2xl bg-white border border-[#DCE3F0] space-y-3"
       >
-        <h2 className="font-bold text-amber-200">
+        <h2 className="font-bold text-[#1D3B8B]">
           إضافة أختام تراكمية (بدون تصفير)
         </h2>
         <select
           value={selectedCardId}
           onChange={(e) => setSelectedCardId(e.target.value)}
-          className="w-full p-2.5 rounded-xl bg-slate-800 border border-slate-700"
+          className="w-full p-2.5 rounded-xl bg-[#F1F5FB] border border-[#C5CFE3]"
         >
           {cards.map((c) => (
             <option key={c.id} value={c.id}>
@@ -476,12 +483,12 @@ export function AdminPanel() {
             min={1}
             value={stampsToAdd}
             onChange={(e) => setStampsToAdd(Number(e.target.value))}
-            className="w-full sm:w-32 p-2.5 rounded-xl bg-slate-800 border border-slate-700"
+            className="w-full sm:w-32 p-2.5 rounded-xl bg-[#F1F5FB] border border-[#C5CFE3]"
           />
           <button
             type="submit"
             disabled={isBusy || !selectedCard}
-            className="flex-1 py-2.5 px-4 rounded-xl bg-amber-400 text-slate-950 font-bold disabled:opacity-50 disabled:cursor-not-allowed"
+            className="flex-1 py-2.5 px-4 rounded-xl bg-[#2563EB] text-white font-bold disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {stampLoading ? "جاري الإضافة..." : "إضافة الأختام"}
           </button>
@@ -491,7 +498,7 @@ export function AdminPanel() {
               isBusy || !selectedCard || (selectedCard?.total_stamps ?? 0) === 0
             }
             onClick={handleUndoLastStamp}
-            className="py-2.5 px-4 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold disabled:opacity-40 disabled:cursor-not-allowed"
+            className="py-2.5 px-4 rounded-xl bg-[#FDECEC] text-[#9B1C1C] font-bold disabled:opacity-40 disabled:cursor-not-allowed"
           >
             {undoLoading ? "جاري التراجع..." : "تراجع عن آخر ختم"}
           </button>
@@ -500,9 +507,9 @@ export function AdminPanel() {
 
       <form
         onSubmit={handleAddCustomReward}
-        className="p-4 rounded-2xl bg-slate-900 border border-slate-800 space-y-3"
+        className="p-4 rounded-2xl bg-white border border-[#DCE3F0] space-y-3"
       >
-        <h2 className="font-bold text-amber-200">
+        <h2 className="font-bold text-[#1D3B8B]">
           مكافأة مخصصة لما بعد 30 ختمًا
         </h2>
         <div className="grid grid-cols-3 gap-2">
@@ -511,20 +518,20 @@ export function AdminPanel() {
             min={31}
             value={customTargetStamps}
             onChange={(e) => setCustomTargetStamps(Number(e.target.value))}
-            className="p-2.5 rounded-xl bg-slate-800 border border-slate-700"
+            className="p-2.5 rounded-xl bg-[#F1F5FB] border border-[#C5CFE3]"
           />
           <input
             type="text"
             placeholder="عنوان المكافأة المخصصة"
             value={customRewardTitle}
             onChange={(e) => setCustomRewardTitle(e.target.value)}
-            className="col-span-2 p-2.5 rounded-xl bg-slate-800 border border-slate-700"
+            className="col-span-2 p-2.5 rounded-xl bg-[#F1F5FB] border border-[#C5CFE3]"
           />
         </div>
         <button
           type="submit"
           disabled={rewardLoading}
-          className="w-full py-2.5 rounded-xl bg-emerald-500 text-slate-950 font-bold disabled:opacity-50"
+          className="w-full py-2.5 rounded-xl bg-[#1D3B8B] text-white font-bold disabled:opacity-50"
         >
           {rewardLoading ? "جاري الحفظ..." : "حفظ المكافأة المخصصة"}
         </button>
@@ -532,13 +539,13 @@ export function AdminPanel() {
 
       <form
         onSubmit={handleUploadGallerySlot}
-        className="p-4 rounded-2xl bg-slate-900 border border-slate-800 space-y-3"
+        className="p-4 rounded-2xl bg-white border border-[#DCE3F0] space-y-3"
       >
-        <h2 className="font-bold text-amber-200">معرض صور المحل (4 خانات)</h2>
+        <h2 className="font-bold text-[#1D3B8B]">معرض صور المحل (4 خانات)</h2>
         <select
           value={slotIndex}
           onChange={(e) => setSlotIndex(Number(e.target.value))}
-          className="w-full p-2.5 rounded-xl bg-slate-800 border border-slate-700"
+          className="w-full p-2.5 rounded-xl bg-[#F1F5FB] border border-[#C5CFE3]"
         >
           {[0, 1, 2, 3].map((i) => (
             <option key={i} value={i}>
@@ -551,18 +558,18 @@ export function AdminPanel() {
           placeholder="عنوان الصورة"
           value={galleryTitle}
           onChange={(e) => setGalleryTitle(e.target.value)}
-          className="w-full p-2.5 rounded-xl bg-slate-800 border border-slate-700"
+          className="w-full p-2.5 rounded-xl bg-[#F1F5FB] border border-[#C5CFE3]"
         />
         <input
           type="file"
           accept="image/jpeg,image/png,image/webp"
           onChange={(e) => setGalleryFile(e.target.files?.[0] || null)}
-          className="w-full text-xs text-slate-300"
+          className="w-full text-xs text-slate-600"
         />
         <button
           type="submit"
           disabled={uploadLoading}
-          className="w-full py-2.5 rounded-xl bg-amber-400 text-slate-950 font-bold disabled:opacity-50"
+          className="w-full py-2.5 rounded-xl bg-[#2563EB] text-white font-bold disabled:opacity-50"
         >
           {uploadLoading ? "جاري الرفع..." : "رفع وتحديث الخانة"}
         </button>
@@ -570,37 +577,37 @@ export function AdminPanel() {
 
       <form
         onSubmit={handleAddOffer}
-        className="p-4 rounded-2xl bg-slate-900 border border-slate-800 space-y-3"
+        className="p-4 rounded-2xl bg-white border border-[#DCE3F0] space-y-3"
       >
-        <h2 className="font-bold text-emerald-300">إضافة عرض جديد</h2>
+        <h2 className="font-bold text-[#1D3B8B]">إضافة عرض جديد</h2>
         <input
           type="text"
           placeholder="عنوان العرض"
           value={offerTitle}
           onChange={(e) => setOfferTitle(e.target.value)}
-          className="w-full p-2.5 rounded-xl bg-slate-800 border border-slate-700"
+          className="w-full p-2.5 rounded-xl bg-[#F1F5FB] border border-[#C5CFE3]"
         />
         <textarea
           placeholder="تفاصيل العرض"
           value={offerDesc}
           onChange={(e) => setOfferDesc(e.target.value)}
-          className="w-full p-2.5 rounded-xl bg-slate-800 border border-slate-700"
+          className="w-full p-2.5 rounded-xl bg-[#F1F5FB] border border-[#C5CFE3]"
         />
         <input
           type="file"
           accept="image/jpeg,image/png,image/webp"
           aria-label="صورة العرض (اختيارية)"
           onChange={(e) => setOfferFile(e.target.files?.[0] || null)}
-          className="w-full text-xs text-slate-300"
+          className="w-full text-xs text-slate-600"
         />
         <button
           type="submit"
           disabled={offerLoading}
-          className="w-full py-2.5 rounded-xl bg-emerald-500 text-slate-950 font-bold disabled:opacity-50"
+          className="w-full py-2.5 rounded-xl bg-[#1D3B8B] text-white font-bold disabled:opacity-50"
         >
           {offerLoading ? "جاري النشر..." : "نشر العرض"}
         </button>
-        <div className="text-xs text-slate-400">
+        <div className="text-xs text-slate-600">
           العروض النشطة: {offers.length}
         </div>
       </form>
@@ -609,9 +616,9 @@ export function AdminPanel() {
         <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
           <div
             dir="rtl"
-            className="w-full max-w-md rounded-2xl bg-slate-900 border border-amber-400/40 p-5 space-y-4"
+            className="w-full max-w-md rounded-2xl bg-white border border-[#DCE3F0] p-5 space-y-4"
           >
-            <h2 className="text-lg font-bold text-amber-300">تسجيل عميل جديد</h2>
+            <h2 className="text-lg font-bold text-[#1D3B8B]">تسجيل عميل جديد</h2>
             <form onSubmit={handleAdminRegister} className="space-y-3">
               <input
                 type="text"
@@ -619,7 +626,7 @@ export function AdminPanel() {
                 placeholder="الاسم الكامل"
                 value={newFullName}
                 onChange={(e) => setNewFullName(e.target.value)}
-                className="w-full p-2.5 rounded-xl bg-slate-800 border border-slate-700"
+                className="w-full p-2.5 rounded-xl bg-[#F1F5FB] border border-[#C5CFE3]"
               />
               <input
                 type="tel"
@@ -627,10 +634,10 @@ export function AdminPanel() {
                 placeholder="رقم الهاتف"
                 value={newPhone}
                 onChange={(e) => setNewPhone(e.target.value)}
-                className="w-full p-2.5 rounded-xl bg-slate-800 border border-slate-700"
+                className="w-full p-2.5 rounded-xl bg-[#F1F5FB] border border-[#C5CFE3]"
               />
               {registerError && (
-                <div className="p-2.5 rounded-xl bg-rose-950/60 border border-rose-500/40 text-xs text-rose-200">
+                <div className="p-2.5 rounded-xl bg-[#FDECEC] border border-rose-500/40 text-xs text-[#9B1C1C]">
                   {registerError}
                 </div>
               )}
@@ -638,7 +645,7 @@ export function AdminPanel() {
                 <button
                   type="submit"
                   disabled={registerLoading}
-                  className="flex-1 py-2.5 rounded-xl bg-amber-400 text-slate-950 font-bold disabled:opacity-50"
+                  className="flex-1 py-2.5 rounded-xl bg-[#2563EB] text-white font-bold disabled:opacity-50"
                 >
                   {registerLoading ? "جاري التسجيل..." : "تسجيل"}
                 </button>
@@ -646,7 +653,7 @@ export function AdminPanel() {
                   type="button"
                   disabled={registerLoading}
                   onClick={() => setShowRegisterModal(false)}
-                  className="px-4 py-2.5 rounded-xl bg-slate-800 text-slate-200 disabled:opacity-50"
+                  className="px-4 py-2.5 rounded-xl bg-[#F1F5FB] text-[#1E293B] disabled:opacity-50"
                 >
                   إلغاء
                 </button>
@@ -655,6 +662,12 @@ export function AdminPanel() {
           </div>
         </div>
       )}
-    </div>
+      <button type="button" onClick={handleRedeem} disabled={isBusy || !selectedCard} className={btn.soft}>
+        <Icon n="gift" />تسليم المكافأة
+      </button>
+      <button type="button" onClick={() => { sessionStorage.removeItem("maawi_admin_ok"); window.location.href = "/"; }} className={btn.dark}>
+        <Icon n="lock" />خروج
+      </button>
+    </Shell>
   );
 }
