@@ -26,6 +26,7 @@ export function RegisterCustomer() {
     const { data, error } = await supabase.rpc("register_customer", {
       p_full_name: trimmedName,
       p_phone: trimmedPhone,
+      p_ref: new URLSearchParams(window.location.search).get("ref"),
     });
 
     setLoading(false);

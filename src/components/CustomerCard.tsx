@@ -1,3 +1,4 @@
+import { MemberCard, RepairTracker, Invite, type Repair } from "./Extras";
 import { TIERS, STAMP_RULE } from "../lib/rewards";
 import { Shell, Icon, box, input, btn } from "./ui";
 import { useEffect, useState } from "react";
@@ -34,6 +35,7 @@ export function CustomerCard() {
   const [offers, setOffers] = useState<StoreContent[]>([]);
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState("");
+  const [repairs, setRepairs] = useState<Repair[]>([]);
   const [quiz, setQuiz] = useState("");
 
   useEffect(() => {
@@ -87,6 +89,7 @@ export function CustomerCard() {
 
     setCard(data.card);
     setCustomRewards(data.rewards);
+    setRepairs(data.repairs);
     localStorage.setItem("maawi_code", data.card.customer_code);
     setLoading(false);
   }
@@ -147,11 +150,8 @@ export function CustomerCard() {
         </>
       ) : (
         <>
-          <div className="rounded-[18px] bg-[#1D3B8B] text-white p-4">
-            <div className="text-[13px]">كود البطاقة {card.customer_code}</div>
-            <h2 className="text-2xl font-bold my-1">{card.full_name}</h2>
-            <div>{filled} من 10 أختام (الإجمالي {stamps})</div>
-          </div>
+          <MemberCard name={card.full_name} code={card.customer_code} stamps={stamps} />
+          <RepairTracker repairs={repairs} />
           <div className={box + " grid grid-cols-5 gap-2.5"}>
             {Array.from({ length: 10 }, (_, i) => (
               <div key={i} className={`aspect-square rounded-full flex items-center justify-center ${i < filled ? "bg-[#2563EB] text-white" : "border-2 border-dashed border-[#8796B5] text-[#1D3B8B]"}`}>
@@ -179,6 +179,7 @@ export function CustomerCard() {
               <p className="text-sm">{quiz}</p>
             </div>
           )}
+          <Invite code={card.customer_code} />
           <a href={`https://wa.me/218910865456?text=${encodeURIComponent(`السلام عليكم، أنا ${card.full_name}، رقم بطاقتي ${card.customer_code}`)}`} target="_blank" rel="noopener noreferrer" className={btn.whatsapp}>
             <Icon n="chat" />راسلنا على واتساب
           </a>

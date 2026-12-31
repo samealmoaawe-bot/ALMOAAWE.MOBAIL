@@ -2,6 +2,7 @@ import { TIERS } from "../lib/rewards";
 import { Shell, Icon, btn } from "./ui";
 import { useEffect, useState } from "react";
 import { shrink } from "../lib/image";
+import { AdminRepairs, Stats } from "./Extras";
 import { supabase } from "../lib/supabase";
 import { digits } from "../lib/digits";
 
@@ -101,7 +102,11 @@ export function AdminPanel() {
 
     if (data) {
       setCards(data);
-      if (preferredId) {
+      const scan = new URLSearchParams(window.location.search).get("scan");
+      const scanned = data.find((c) => c.customer_code === scan);
+      if (scanned && !preferredId && !selectedCardId) {
+        setSelectedCardId(scanned.id);
+      } else if (preferredId) {
         setSelectedCardId(preferredId);
       } else if (!selectedCardId && data[0]) {
         setSelectedCardId(data[0].id);
@@ -167,7 +172,7 @@ export function AdminPanel() {
     );
   }
 
-  async function handleAddStamps(e: React.FormEvent) {
+  async function handleAddStamps(e: React.FormEvent, count = stampsToAdd) {
     e.preventDefault();
     const current = cards.find((c) => c.id === selectedCardId);
     if (!current) return;
@@ -176,7 +181,7 @@ export function AdminPanel() {
     setStatus("");
     setErrorStatus("");
 
-    const delta = Math.min(50, Math.max(1, Math.floor(stampsToAdd) || 1));
+    const delta = Math.min(50, Math.max(1, Math.floor(count) || 1));
 
     const { data: total, error } = await supabase.rpc("add_stamps", { p_card_id: current.id, p_count: delta });
     setStampLoading(false);
@@ -495,6 +500,14 @@ export function AdminPanel() {
 
   return (
     <Shell subtitle="لوحة الإدارة">
+      {selectedCard && new URLSearchParams(window.location.search).get("scan") === selectedCard.customer_code && (
+        <div className="rounded-[22px] p-5 text-center text-white bg-gradient-to-br from-[#0F172A] to-[#1D3B8B] border border-[#E8C36A]">
+          <p className="text-[#E8C36A]">تم مسح البطاقة</p>
+          <b className="text-xl">{selectedCard.full_name}</b>
+          <p className="mb-3">{selectedCard.total_stamps} ختم</p>
+          <button type="button" disabled={isBusy} className={btn.primary} onClick={(e) => { setStampsToAdd(1); handleAddStamps(e, 1); }}>إضافة ختم الآن</button>
+        </div>
+      )}
       <button type="button" disabled={registerLoading} onClick={() => { setRegisterError(""); setShowRegisterModal(true); }} className={btn.navy}>
         <Icon n="add" />تسجيل عميل جديد
       </button>
@@ -512,7 +525,7 @@ export function AdminPanel() {
       )}
 
       <form
-        onSubmit={handleAddStamps}
+        onSubmit={(e) => handleAddStamps(e)}
         className="p-4 rounded-2xl bg-white border border-[#DCE3F0] space-y-3"
       >
         <h2 className="font-bold text-[#1D3B8B]">
@@ -557,6 +570,9 @@ export function AdminPanel() {
           </button>
         </div>
       </form>
+
+      {selectedCard && <AdminRepairs cardId={selectedCard.id} name={selectedCard.full_name} phone={selectedCard.phone} />}
+      <Stats refresh={cards} />
 
       {selectedCard && (
         <div className="p-4 rounded-2xl bg-white border border-[#DCE3F0] space-y-3">
