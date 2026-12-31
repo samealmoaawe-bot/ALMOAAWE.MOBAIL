@@ -68,7 +68,7 @@ export function RegisterCustomer() {
           <input id="p" type="tel" required value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="09XXXXXXXX" className={input} />
           {errorMsg && <p role="alert" className="rounded-[14px] bg-[#FDECEC] text-[#9B1C1C] p-3 text-sm">{errorMsg}</p>}
           <button disabled={loading} className={btn.primary}><Icon n="stamp" />{loading ? "جاري التسجيل..." : "تسجيل"}</button>
-          <p className="text-sm text-center">بعد التسجيل يظهر لك كود بطاقتك مباشرة</p>
+          <p className="text-sm text-center">بعد التسجيل يظهر لك رقم بطاقتك مباشرة، فاحفظه.<br />نستخدم اسمك ورقمك لبطاقة الولاء فقط.</p>
         </form>
       )}
     </Shell>

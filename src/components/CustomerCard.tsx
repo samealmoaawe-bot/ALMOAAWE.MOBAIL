@@ -68,7 +68,7 @@ export function CustomerCard() {
   async function search(value: string) {
     const trimmed = digits(value);
     if (!trimmed) {
-      setMessage("أدخل رقم الهاتف أو كود البطاقة بالأرقام.");
+      setMessage("أدخل رقم البطاقة أو رقم الهاتف.");
       return;
     }
 
@@ -80,7 +80,7 @@ export function CustomerCard() {
     const { data, error } = await supabase.rpc("find_card", { p_query: trimmed });
 
     if (error || !data) {
-      setMessage(error ? "تعذر الاتصال بالخادم، حاول مرة أخرى." : "لم يتم العثور على بطاقة مطابقة لرقم الهاتف أو الكود.");
+      setMessage(error ? (error.code === "P0001" ? error.message : "تعذر الاتصال بالخادم، حاول مرة أخرى.") : "لم يتم العثور على بطاقة مطابقة لرقم البطاقة أو الهاتف.");
       setLoading(false);
       return;
     }
@@ -115,8 +115,8 @@ export function CustomerCard() {
           )}
           {picture && <img src={picture} alt={featured.title} className="w-full h-[150px] object-cover rounded-[18px]" />}
           <form onSubmit={handleSearch} className="flex flex-col gap-3">
-            <label htmlFor="q" className="text-sm">رقم الهاتف أو كود البطاقة</label>
-            <input id="q" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="09XXXXXXXX" className={input} />
+            <label htmlFor="q" className="text-sm">رقم البطاقة أو رقم الهاتف</label>
+            <input id="q" value={query} onChange={(e) => setQuery(e.target.value)} inputMode="numeric" placeholder="رقم البطاقة (4 أرقام)" className={input} />
             <button disabled={loading} className={btn.primary}><Icon n="search" />{loading ? "جاري البحث..." : "عرض بطاقتي"}</button>
           </form>
           <a href="/register" className={btn.soft}><Icon n="add" />عميل جديد؟ سجّل من هنا</a>

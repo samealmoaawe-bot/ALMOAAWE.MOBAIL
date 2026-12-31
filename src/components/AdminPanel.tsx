@@ -1,6 +1,7 @@
 import { TIERS } from "../lib/rewards";
 import { Shell, Icon, btn } from "./ui";
 import { useEffect, useState } from "react";
+import { shrink } from "../lib/image";
 import { supabase } from "../lib/supabase";
 import { digits } from "../lib/digits";
 
@@ -314,6 +315,18 @@ export function AdminPanel() {
     setStatus("تم حذف العميل.");
   }
 
+  function exportCustomers() {
+    const cell = (v: unknown) => `"${String(v).replace(/^[=+\-@]/, "'$&").replace(/"/g, '""')}"`;
+    const rows = [["رقم البطاقة", "الاسم", "الهاتف", "الأختام", "المكافآت المستلمة"],
+      ...cards.map((c) => [c.customer_code, c.full_name, c.phone, c.total_stamps, (c.claimed_tiers || []).join(" ")])];
+    const url = URL.createObjectURL(new Blob(["\ufeff" + rows.map((r) => r.map(cell).join(",")).join("\n")], { type: "text/csv" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `customers-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
   async function handleDeleteContent(item: StoreContentRow) {
     if (!window.confirm(`حذف "${item.title}"؟`)) return;
     setStatus("");
@@ -357,12 +370,13 @@ export function AdminPanel() {
     setUploadLoading(true);
     setErrorStatus("");
 
-    const ext = galleryFile.name.split(".").pop() || "jpg";
+    const photo = await shrink(galleryFile);
+    const ext = photo.name.split(".").pop() || "jpg";
     const filePath = `gallery/${crypto.randomUUID()}.${ext}`;
 
     const { error: uploadError } = await supabase.storage
       .from("store-media")
-      .upload(filePath, galleryFile);
+      .upload(filePath, photo);
 
     if (uploadError) {
       setUploadLoading(false);
@@ -414,10 +428,11 @@ export function AdminPanel() {
 
     let imageUrl: string | null = null;
     if (offerFile) {
-      const ext = offerFile.name.split(".").pop() || "jpg";
+      const photo = await shrink(offerFile);
+      const ext = photo.name.split(".").pop() || "jpg";
       const path = `offers/${crypto.randomUUID()}.${ext}`;
       const media = supabase.storage.from("store-media");
-      const { error: uploadError } = await media.upload(path, offerFile);
+      const { error: uploadError } = await media.upload(path, photo);
       if (uploadError) {
         setOfferLoading(false);
         setErrorStatus(uploadError.message);
@@ -723,6 +738,7 @@ export function AdminPanel() {
       <button type="button" onClick={handleRedeem} disabled={isBusy || !selectedCard} className={btn.soft}>
         <Icon n="gift" />تسليم المكافأة
       </button>
+      <button type="button" onClick={exportCustomers} className={btn.soft}>تنزيل نسخة من قائمة العملاء</button>
       <button type="button" onClick={async () => { await supabase.auth.signOut(); window.location.href = "/"; }} className={btn.dark}>
         <Icon n="lock" />خروج
       </button>
