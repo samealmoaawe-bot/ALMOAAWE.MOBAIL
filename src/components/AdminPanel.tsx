@@ -1,3 +1,4 @@
+import { TIERS } from "../lib/rewards";
 import { Shell, Icon, btn } from "./ui";
 import { useEffect, useState } from "react";
 import { supabase } from "../lib/supabase";
@@ -25,10 +26,13 @@ export function AdminPanel() {
   const [authorized, setAuthorized] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [search, setSearch] = useState("");
+  const [editName, setEditName] = useState("");
+  const [editPhone, setEditPhone] = useState("");
   const [cards, setCards] = useState<LoyaltyCardRow[]>([]);
   const [selectedCardId, setSelectedCardId] = useState("");
   const [stampsToAdd, setStampsToAdd] = useState(1);
-  const [customTargetStamps, setCustomTargetStamps] = useState(35);
+  const [customTargetStamps, setCustomTargetStamps] = useState(40);
   const [customRewardTitle, setCustomRewardTitle] = useState("");
   const [gallery, setGallery] = useState<StoreContentRow[]>([]);
   const [offers, setOffers] = useState<StoreContentRow[]>([]);
@@ -172,37 +176,16 @@ export function AdminPanel() {
     setErrorStatus("");
 
     const delta = Math.min(50, Math.max(1, Math.floor(stampsToAdd) || 1));
-    const nextTotal = current.total_stamps + delta;
 
-    const { error } = await supabase
-      .from("loyalty_cards")
-      .update({ total_stamps: nextTotal })
-      .eq("id", current.id);
-
+    const { data: total, error } = await supabase.rpc("add_stamps", { p_card_id: current.id, p_count: delta });
+    setStampLoading(false);
     if (error) {
-      setStampLoading(false);
       setErrorStatus(error.message);
       return;
     }
 
-    const { error: txError } = await supabase.from("loyalty_transactions").insert(
-      // صف لكل ختم حتى يطابق "التراجع عن آخر ختم"
-      Array.from({ length: delta }, () => ({
-        card_id: current.id,
-        action_type: "stamp",
-        note: "إضافة ختم من لوحة الإدارة",
-      }))
-    );
-
-    setStampLoading(false);
-
-    if (txError) {
-      setErrorStatus(txError.message);
-      return;
-    }
-
     setStatus(
-      `تمت إضافة ${delta} ختم لـ ${current.full_name} (الإجمالي: ${nextTotal}).`
+      `تمت إضافة ${delta} ختم لـ ${current.full_name} (الإجمالي: ${total}).`
     );
     await loadCards(current.id);
   }
@@ -266,7 +249,7 @@ export function AdminPanel() {
     setErrorStatus("");
     const claimed = c.claimed_tiers || [];
     const tier = [10, 20, 30].find((t) => c.total_stamps >= t && !claimed.includes(t));
-    let title = tier ? `مكافأة ${tier} أختام` : "";
+    let title = tier ? TIERS[tier] : "";
     let rewardId = "";
     if (!tier) {
       const { data, error } = await supabase.from("custom_rewards").select("id,reward_title")
@@ -289,9 +272,62 @@ export function AdminPanel() {
     await loadCards(c.id);
   }
 
+  useEffect(() => {
+    const c = cards.find((x) => x.id === selectedCardId);
+    setEditName(c?.full_name ?? "");
+    setEditPhone(c?.phone ?? "");
+  }, [selectedCardId, cards]);
+
+  function handleSearchCustomers(value: string) {
+    setSearch(value);
+    setSelectedCardId(matches(value)[0]?.id ?? "");
+  }
+
+  function matches(value: string) {
+    const q = value.trim();
+    const d = digits(q);
+    return cards.filter((c) => !q || c.full_name.includes(q) || (d !== "" && (c.phone.includes(d) || c.customer_code.includes(d))));
+  }
+
+  async function handleEditCustomer() {
+    const name = editName.trim();
+    const phone = digits(editPhone);
+    setStatus("");
+    if (name.length < 2 || !/^09\d{8}$/.test(phone)) return setErrorStatus("اكتب اسماً صحيحاً ورقماً من 10 أرقام يبدأ بـ 09.");
+    setErrorStatus("");
+    const { error } = await supabase.from("loyalty_cards").update({ full_name: name, phone }).eq("id", selectedCardId);
+    if (error) return setErrorStatus(error.code === "23505" ? "هذا الرقم مسجل لعميل آخر." : error.message);
+    setStatus("تم حفظ بيانات العميل.");
+    await loadCards(selectedCardId);
+  }
+
+  async function handleDeleteCustomer() {
+    const c = cards.find((x) => x.id === selectedCardId);
+    if (!c || !window.confirm(`حذف ${c.full_name} وكل أختامه نهائياً؟`)) return;
+    setStatus("");
+    setErrorStatus("");
+    const { error } = await supabase.rpc("delete_customer", { p_card_id: c.id });
+    if (error) return setErrorStatus(error.message);
+    setSearch("");
+    setSelectedCardId(cards.find((x) => x.id !== c.id)?.id ?? "");
+    setCards((prev) => prev.filter((x) => x.id !== c.id));
+    setStatus("تم حذف العميل.");
+  }
+
+  async function handleDeleteContent(item: StoreContentRow) {
+    if (!window.confirm(`حذف "${item.title}"؟`)) return;
+    setStatus("");
+    setErrorStatus("");
+    const { error } = await supabase.from("store_content").delete().eq("id", item.id);
+    if (error) return setErrorStatus(error.message);
+    setStatus("تم الحذف.");
+    await loadContent();
+  }
+
   async function handleAddCustomReward(e: React.FormEvent) {
     e.preventDefault();
     if (!selectedCardId || !customRewardTitle.trim()) return;
+    if (customTargetStamps < 40 || customTargetStamps % 10 !== 0) return setErrorStatus("مكافآتك الخاصة تكون عند 40 أو 50 أو 60 ختماً وهكذا.");
 
     setRewardLoading(true);
     setErrorStatus("");
@@ -311,7 +347,7 @@ export function AdminPanel() {
     }
 
     setCustomRewardTitle("");
-    setStatus("تمت إضافة المكافأة المخصصة لما بعد 30 ختمًا.");
+    setStatus("تمت إضافة المكافأة المخصصة كل 10 أختام بعد الـ30.");
   }
 
   async function handleUploadGallerySlot(e: React.FormEvent) {
@@ -467,12 +503,13 @@ export function AdminPanel() {
         <h2 className="font-bold text-[#1D3B8B]">
           إضافة أختام تراكمية (بدون تصفير)
         </h2>
+        <input type="search" aria-label="ابحث عن عميل" placeholder="ابحث بالاسم أو الهاتف أو الكود" value={search} onChange={(e) => handleSearchCustomers(e.target.value)} className="w-full p-2.5 rounded-xl bg-[#F1F5FB] border border-[#C5CFE3]" />
         <select
           value={selectedCardId}
           onChange={(e) => setSelectedCardId(e.target.value)}
           className="w-full p-2.5 rounded-xl bg-[#F1F5FB] border border-[#C5CFE3]"
         >
-          {cards.map((c) => (
+          {matches(search).map((c) => (
             <option key={c.id} value={c.id}>
               {c.full_name} ({c.phone}) — كود: {c.customer_code} — {c.total_stamps} ختم
             </option>
@@ -506,17 +543,30 @@ export function AdminPanel() {
         </div>
       </form>
 
+      {selectedCard && (
+        <div className="p-4 rounded-2xl bg-white border border-[#DCE3F0] space-y-3">
+          <h2 className="font-bold text-[#1D3B8B]">تعديل بيانات العميل</h2>
+          <input aria-label="اسم العميل" value={editName} onChange={(e) => setEditName(e.target.value)} className="w-full p-2.5 rounded-xl bg-[#F1F5FB] border border-[#C5CFE3]" />
+          <input aria-label="هاتف العميل" type="tel" value={editPhone} onChange={(e) => setEditPhone(e.target.value)} className="w-full p-2.5 rounded-xl bg-[#F1F5FB] border border-[#C5CFE3]" />
+          <div className="flex gap-2">
+            <button type="button" onClick={handleEditCustomer} className={btn.navy}>حفظ التعديل</button>
+            <button type="button" onClick={handleDeleteCustomer} className={btn.danger}>حذف العميل</button>
+          </div>
+        </div>
+      )}
+
       <form
         onSubmit={handleAddCustomReward}
         className="p-4 rounded-2xl bg-white border border-[#DCE3F0] space-y-3"
       >
         <h2 className="font-bold text-[#1D3B8B]">
-          مكافأة مخصصة لما بعد 30 ختمًا
+          مكافأة مخصصة كل 10 أختام بعد الـ30
         </h2>
         <div className="grid grid-cols-3 gap-2">
           <input
             type="number"
-            min={31}
+            min={40}
+            step={10}
             value={customTargetStamps}
             onChange={(e) => setCustomTargetStamps(Number(e.target.value))}
             className="p-2.5 rounded-xl bg-[#F1F5FB] border border-[#C5CFE3]"
@@ -612,6 +662,13 @@ export function AdminPanel() {
           العروض النشطة: {offers.length}
         </div>
       </form>
+
+      {[...gallery, ...offers].map((item) => (
+        <div key={item.id} className="flex items-center justify-between gap-2 p-3 rounded-xl bg-white border border-[#DCE3F0] text-sm">
+          <span>{item.content_type === "offer" ? "عرض" : "صورة"}: {item.title}</span>
+          <button type="button" onClick={() => handleDeleteContent(item)} className="px-3 py-2 rounded-lg bg-[#FDECEC] text-[#9B1C1C]">حذف</button>
+        </div>
+      ))}
 
       {showRegisterModal && (
         <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">

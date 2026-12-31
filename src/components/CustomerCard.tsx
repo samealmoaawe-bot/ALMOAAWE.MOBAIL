@@ -1,3 +1,4 @@
+import { TIERS, STAMP_RULE } from "../lib/rewards";
 import { Shell, Icon, box, input, btn } from "./ui";
 import { useEffect, useState } from "react";
 import { supabase } from "../lib/supabase";
@@ -91,14 +92,13 @@ export function CustomerCard() {
   }
 
   const stamps = card?.total_stamps ?? 0;
-  const tiers = [
-    { target: 10, label: "المستوى 1 (10 أختام)" },
-    { target: 20, label: "المستوى 2 (20 ختم)" },
-    { target: 30, label: "المستوى 3 (30 ختم)" },
-  ];
-
   const filled = stamps > 0 ? ((stamps - 1) % 10) + 1 : 0;
-  const nextReward = customRewards.find((r) => !r.is_claimed);
+  const ready = [
+    ...[10, 20, 30].filter((t) => stamps >= t && !(card?.claimed_tiers || []).includes(t)).map((t) => `${TIERS[t]} (عند ${t} ختم)`),
+    ...customRewards.filter((r) => !r.is_claimed && stamps >= r.target_stamps).map((r) => `${r.reward_title} (عند ${r.target_stamps} ختم)`),
+  ];
+  const next = (Math.floor(stamps / 10) + 1) * 10;
+  const nextTitle = TIERS[next] ?? customRewards.find((r) => r.target_stamps === next)?.reward_title ?? "يحددها المحل";
   const featured = offers[0];
   const picture = featured?.image_url;
 
@@ -138,6 +138,7 @@ export function CustomerCard() {
               ))}
             </div>
           )}
+          <p className="text-sm text-center">{STAMP_RULE}</p>
           <p className="text-[13px] text-center">
             الزاوية، شارع الخرطوم<br />
             <a href="tel:0910865456">0910865456</a> · <a href="tel:0923126698">0923126698</a>
@@ -158,17 +159,26 @@ export function CustomerCard() {
               </div>
             ))}
           </div>
+          {ready.length > 0 && (
+            <div className="rounded-[18px] bg-emerald-50 border border-emerald-300 p-4 text-emerald-900">
+              <b>مكافآت جاهزة للاستلام</b>
+              {ready.map((r) => <div key={r} className="text-sm">{r}</div>)}
+            </div>
+          )}
           <div className={box + " flex items-center gap-3"}>
             <Icon n="gift" s={32} />
             <div>
-              <b>{filled === 10 ? "مكافأتك جاهزة" : `باقي ${10 - filled} أختام`}</b>
-              <div className="text-sm">المكافأة: {stamps >= 30 && nextReward ? nextReward.reward_title : `مكافأة المستوى ${Math.min(3, Math.floor(Math.max(stamps - 1, 0) / 10) + 1)}`}</div>
+              <b>باقي {next - stamps} أختام للمكافأة القادمة</b>
+              <div className="text-sm">{nextTitle}</div>
             </div>
           </div>
-          <div className={box}>
-            <b>سؤال المسابقة</b>
-            <p className="text-sm">{quiz || "لا توجد مسابقة حالياً"}</p>
-          </div>
+          <p className="text-sm text-center">{STAMP_RULE}</p>
+          {quiz && (
+            <div className={box}>
+              <b>سؤال المسابقة</b>
+              <p className="text-sm">{quiz}</p>
+            </div>
+          )}
           <a href={`https://wa.me/218910865456?text=${encodeURIComponent(`السلام عليكم، أنا ${card.full_name}، رقم بطاقتي ${card.customer_code}`)}`} target="_blank" rel="noopener noreferrer" className={btn.whatsapp}>
             <Icon n="chat" />راسلنا على واتساب
           </a>
